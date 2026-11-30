@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "WindowKeeper",
+  "version": "1.0.0",
+  "description": "Reliable inventory, native macOS window naming sync, and 1-click crash recovery for Chrome windows and tab groups.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAq6/Z1gtuIqXumpD556aZElsYnSUOdsfQyqy7esyQmqZqIh+JW7juNpDxPt0bBkTSv4cVu5tB+6npp2Oai6g/I890p1T5c2W3CC0uiGVGeBxNh/bOb2+JkVb6VqevSDrJM/E+Qs7gAn+RWNXOqmF9FjhsU45SRYB0bXjTsYZMugv8d1vt7Tv3XDO3GQnfaTqkOzQnx0xuy4FeCeoYi1EBdpKtAg/E4+ThhMczdHKWeSW58UFGYqR54hbseIv9AW1r6r69iwna48WLVagW0jLBVUwKW0A+6pgdPXp/sOGDCN/30d/UgBsnUQ/1ZoJoBUDDfKAOcxn2StanbwPnMjtEUQIDAQAB",
+  "permissions": [
+    "tabs",
+    "tabGroups",
+    "storage",
+    "alarms",
+    "nativeMessaging",
+    "favicon"
+  ],
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "WindowKeeper — Named Windows & Recovery",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+W",
+        "mac": "Alt+Shift+W"
+      },
+      "description": "Open WindowKeeper"
+    }
+  }
+}

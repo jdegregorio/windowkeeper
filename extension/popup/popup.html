@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WindowKeeper</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- Top Header -->
+    <header class="header">
+      <div class="header-left">
+        <img src="../icons/icon-32.png" alt="" class="app-icon" width="22" height="22" />
+        <div class="brand">
+          <h1 class="brand-title">WindowKeeper</h1>
+        </div>
+        <button id="bridgeStatusBtn" class="status-pill status-pill--checking" title="macOS Native Window Naming Bridge status">
+          <span class="status-dot"></span>
+          <span id="bridgeStatusText">Syncing…</span>
+        </button>
+      </div>
+      <div class="header-actions">
+        <button id="syncBtn" class="icon-btn" title="Sync native Chrome window names now" aria-label="Sync now">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6" />
+            <path d="M16.5 3.8v3.4h-3.4" />
+          </svg>
+        </button>
+        <button id="quickSnapBtn" class="icon-btn" title="Save workspace snapshot now" aria-label="Take snapshot">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3.5 6.5a2 2 0 0 1 2-2h1.2l1-1.5h4.6l1 1.5h1.2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-8z" />
+            <circle cx="10" cy="10.5" r="2.7" />
+          </svg>
+        </button>
+        <button id="popoutBtn" class="icon-btn" title="Open full dashboard in a tab" aria-label="Open full dashboard">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11.5 3.5h5v5" />
+            <path d="M16.5 3.5L9.5 10.5" />
+            <path d="M15 11.5v3.5a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 15V6.5A1.5 1.5 0 0 1 5.5 5H9" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Primary Segmented Navigation -->
+    <nav class="nav-bar" role="tablist" aria-label="Views">
+      <button class="nav-tab is-active" data-view="windows" role="tab" aria-selected="true">
+        Windows
+        <span id="navWindowsBadge" class="nav-count">0</span>
+      </button>
+      <button class="nav-tab" data-view="snapshots" role="tab" aria-selected="false">
+        Snapshots
+        <span id="navSnapshotsBadge" class="nav-count">0</span>
+      </button>
+      <button class="nav-tab" data-view="settings" role="tab" aria-selected="false">
+        Settings
+      </button>
+    </nav>
+
+    <!-- ==================== WINDOWS VIEW ==================== -->
+    <main id="view-windows" class="view is-active">
+      <!-- Recovery Banner (dynamically shown when lost names or missing windows exist) -->
+      <section id="recoveryBanner" class="recovery-banner hidden" aria-live="polite"></section>
+
+      <!-- Native Bridge Setup Hint (only shown when native helper is not connected) -->
+      <section id="bridgeNotice" class="bridge-notice hidden">
+        <div class="bridge-notice-head">
+          <span class="bridge-notice-title">Enable Native macOS Window Naming</span>
+          <button id="bridgeNoticeDismiss" class="text-btn">Hide</button>
+        </div>
+        <p class="bridge-notice-desc">
+          Run the 1-command local installer once so WindowKeeper reads &amp; restores Chrome's real <strong>Window → Name Window…</strong> titles.
+        </p>
+        <div class="code-row">
+          <code id="installCmdPreview" class="code-snippet">./native-host/install.sh</code>
+          <button id="copyInstallCmdBtn" class="btn btn--sm btn--secondary">Copy</button>
+          <button id="retestBridgeBtn" class="btn btn--sm btn--primary">Test</button>
+        </div>
+      </section>
+
+      <!-- Search + Filter Controls -->
+      <section class="toolbar">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="9" cy="9" r="5.5" />
+            <path d="M13.5 13.5L17 17" />
+          </svg>
+          <input
+            id="searchInput"
+            type="search"
+            class="search-input"
+            placeholder="Search windows, tab groups, or tabs…  (/)"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+        <div class="filter-row">
+          <div id="filterPills" class="filter-pills" role="group" aria-label="Filter windows">
+            <button class="pill is-active" data-filter="all">All <span class="pill-n" data-count="all">0</span></button>
+            <button class="pill" data-filter="open">Open <span class="pill-n" data-count="open">0</span></button>
+            <button class="pill" data-filter="recoverable">Closed <span class="pill-n" data-count="recoverable">0</span></button>
+            <button class="pill" data-filter="named">Named <span class="pill-n" data-count="named">0</span></button>
+          </div>
+          <button id="selectModeBtn" class="text-btn text-btn--subtle" title="Select multiple closed windows to relaunch at once">
+            Select
+          </button>
+        </div>
+      </section>
+
+      <!-- Window Inventory List -->
+      <section id="windowList" class="window-list" aria-label="Tracked Windows"></section>
+
+      <!-- Footer Quick Cleanup (shown when closed unnamed windows exist) -->
+      <div id="inventoryFooter" class="inventory-footer hidden">
+        <span id="inventoryFooterText" class="muted-text"></span>
+        <button id="clearClosedUnnamedBtn" class="text-btn">Clean up closed unnamed</button>
+      </div>
+    </main>
+
+    <!-- ==================== SNAPSHOTS VIEW ==================== -->
+    <main id="view-snapshots" class="view">
+      <section class="snapshot-create-bar">
+        <input
+          id="snapshotLabelInput"
+          type="text"
+          class="text-input"
+          placeholder="Optional label (e.g., Before macOS update)…"
+          maxlength="80"
+        />
+        <button id="takeSnapshotBtn" class="btn btn--primary">Save Snapshot</button>
+      </section>
+      <section id="snapshotList" class="snapshot-list"></section>
+    </main>
+
+    <!-- ==================== SETTINGS VIEW ==================== -->
+    <main id="view-settings" class="view">
+      <div class="settings-stack">
+        <!-- Recovery Mode -->
+        <section class="settings-card">
+          <h2 class="settings-title">Crash &amp; Restart Recovery</h2>
+          <p class="settings-subtitle">Choose what happens when Chrome restores windows without their custom names.</p>
+          <div class="radio-group" role="radiogroup" aria-label="Recovery behavior">
+            <label class="radio-card">
+              <input type="radio" name="recoveryMode" value="banner" />
+              <div class="radio-body">
+                <div class="radio-label">Recovery Banner <span class="tag tag--default">Default</span></div>
+                <div class="radio-desc">Show a 1-click banner to re-apply lost names and relaunch missing windows.</div>
+              </div>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="recoveryMode" value="auto_rename" />
+              <div class="radio-body">
+                <div class="radio-label">Auto Re-apply Lost Names Silently</div>
+                <div class="radio-desc">Automatically restore Chrome's native window names in the background when windows return; keep 1-click relaunch for missing ones.</div>
+              </div>
+            </label>
+          </div>
+        </section>
+
+        <!-- Inventory Tracking -->
+        <section class="settings-card">
+          <h2 class="settings-title">Window Tracking &amp; Cleanup</h2>
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Tracking scope</div>
+              <div class="setting-desc">Named and pinned windows are always kept permanently.</div>
+            </div>
+            <select id="trackingScopeSelect" class="select-input">
+              <option value="all">All open windows</option>
+              <option value="named_only">Named windows only</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Auto-prune closed unnamed windows</div>
+              <div class="setting-desc">Keeps your inventory tidy without touching named windows.</div>
+            </div>
+            <select id="pruneDaysSelect" class="select-input">
+              <option value="3">After 3 days</option>
+              <option value="7">After 7 days</option>
+              <option value="30">After 30 days</option>
+              <option value="0">Never</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Restore window position &amp; size</div>
+              <div class="setting-desc">Reopen relaunched windows at their saved screen bounds.</div>
+            </div>
+            <label class="toggle">
+              <input id="restoreBoundsToggle" type="checkbox" />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+        </section>
+
+        <!-- Native macOS Bridge -->
+        <section class="settings-card">
+          <div class="settings-card-head">
+            <div>
+              <h2 class="settings-title">macOS Native Naming Helper</h2>
+              <p class="settings-subtitle">Reads and sets Chrome's native <code>Window → Name Window…</code> across profiles.</p>
+            </div>
+            <button id="settingsTestBridgeBtn" class="btn btn--sm btn--secondary">Test Connection</button>
+          </div>
+          <div id="bridgeDetails" class="bridge-details"></div>
+          <div class="code-row code-row--spaced">
+            <code id="settingsInstallCmd" class="code-snippet"></code>
+            <button id="settingsCopyCmdBtn" class="btn btn--sm btn--secondary">Copy</button>
+          </div>
+        </section>
+
+        <!-- Backup Export / Import -->
+        <section class="settings-card">
+          <h2 class="settings-title">Backup &amp; Portability</h2>
+          <p class="settings-subtitle">Export your full window inventory and snapshots as JSON, or import a previous backup.</p>
+          <div class="btn-row">
+            <button id="exportJsonBtn" class="btn btn--secondary">Export JSON Backup</button>
+            <button id="importJsonBtn" class="btn btn--secondary">Import JSON…</button>
+            <input id="importFileInput" type="file" accept="application/json,.json" class="hidden" />
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Floating Bulk-Selection Bar -->
+    <div id="bulkBar" class="bulk-bar hidden">
+      <span id="bulkCountText" class="bulk-count">0 selected</span>
+      <div class="bulk-actions">
+        <button id="bulkRelaunchBtn" class="btn btn--sm btn--primary">Relaunch Selected</button>
+        <button id="bulkDeleteBtn" class="btn btn--sm btn--danger-ghost">Delete</button>
+        <button id="bulkCancelBtn" class="text-btn">Done</button>
+      </div>
+    </div>
+
+    <!-- Non-blocking Inline Toast -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
